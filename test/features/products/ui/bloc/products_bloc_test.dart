@@ -41,6 +41,14 @@ void main() {
 
   setUp(() {
     mockRepository = MockProductRepository();
+
+    // Default stubs for Single Source of Truth flow
+    when(() => mockRepository.hasCachedProducts).thenReturn(false);
+    when(() => mockRepository.watchProducts())
+        .thenAnswer((_) => const Stream.empty());
+    when(() => mockRepository.syncProducts())
+        .thenAnswer((_) async => const Success(null));
+
     productsBloc = ProductsBloc(mockRepository);
   });
 
@@ -54,10 +62,13 @@ void main() {
     });
 
     blocTest<ProductsBloc, ProductsState>(
-      'emits [ProductsLoading, ProductsLoaded] when LoadProductsEvent succeeds',
+      'emits [ProductsLoading, ProductsLoaded] when cache is empty and sync succeeds',
       build: () {
-        when(() => mockRepository.getProducts())
-            .thenAnswer((_) async => const Success(mockProducts));
+        when(() => mockRepository.hasCachedProducts).thenReturn(false);
+        when(() => mockRepository.watchProducts())
+            .thenAnswer((_) => Stream.value(mockProducts));
+        when(() => mockRepository.syncProducts())
+            .thenAnswer((_) async => const Success(null));
         return productsBloc;
       },
       act: (bloc) => bloc.add(const LoadProductsEvent()),
@@ -67,17 +78,43 @@ void main() {
           products: mockProducts,
           categories: ['All', 'smartphones', 'laptops'],
           selectedCategory: 'All',
+          isOffline: false,
         ),
       ],
       verify: (_) {
-        verify(() => mockRepository.getProducts()).called(1);
+        verify(() => mockRepository.watchProducts()).called(1);
+        verify(() => mockRepository.syncProducts()).called(1);
       },
     );
 
     blocTest<ProductsBloc, ProductsState>(
-      'emits [ProductsLoading, ProductsError] when LoadProductsEvent fails',
+      'emits cached products immediately and flags offline mode when sync fails',
       build: () {
-        when(() => mockRepository.getProducts())
+        when(() => mockRepository.hasCachedProducts).thenReturn(true);
+        when(() => mockRepository.watchProducts())
+            .thenAnswer((_) => Stream.value(mockProducts));
+        when(() => mockRepository.syncProducts())
+            .thenAnswer((_) async => const Failure('Network error'));
+        return productsBloc;
+      },
+      act: (bloc) => bloc.add(const LoadProductsEvent()),
+      expect: () => [
+        const ProductsLoaded(
+          products: mockProducts,
+          categories: ['All', 'smartphones', 'laptops'],
+          selectedCategory: 'All',
+          isOffline: true,
+        ),
+      ],
+    );
+
+    blocTest<ProductsBloc, ProductsState>(
+      'emits [ProductsLoading, ProductsError] when cache is empty and sync fails',
+      build: () {
+        when(() => mockRepository.hasCachedProducts).thenReturn(false);
+        when(() => mockRepository.watchProducts())
+            .thenAnswer((_) => const Stream.empty());
+        when(() => mockRepository.syncProducts())
             .thenAnswer((_) async => const Failure('Network error'));
         return productsBloc;
       },
@@ -91,8 +128,9 @@ void main() {
     blocTest<ProductsBloc, ProductsState>(
       'filters products by category when SelectCategoryEvent is added',
       build: () {
-        when(() => mockRepository.getProducts())
-            .thenAnswer((_) async => const Success(mockProducts));
+        when(() => mockRepository.hasCachedProducts).thenReturn(false);
+        when(() => mockRepository.watchProducts())
+            .thenAnswer((_) => Stream.value(mockProducts));
         return productsBloc;
       },
       act: (bloc) async {
@@ -118,8 +156,9 @@ void main() {
     blocTest<ProductsBloc, ProductsState>(
       'filters products by search query when SearchProductsEvent is added',
       build: () {
-        when(() => mockRepository.getProducts())
-            .thenAnswer((_) async => const Success(mockProducts));
+        when(() => mockRepository.hasCachedProducts).thenReturn(false);
+        when(() => mockRepository.watchProducts())
+            .thenAnswer((_) => Stream.value(mockProducts));
         return productsBloc;
       },
       act: (bloc) async {

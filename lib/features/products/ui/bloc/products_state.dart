@@ -20,15 +20,17 @@ final class ProductsLoaded extends ProductsState {
   final List<Product> products;
   final List<String> categories;
   final String selectedCategory;
+  final bool isOffline;
 
   const ProductsLoaded({
     required this.products,
     required this.categories,
     this.selectedCategory = 'All',
+    this.isOffline = false,
   });
 
   @override
-  List<Object> get props => [products, categories, selectedCategory];
+  List<Object> get props => [products, categories, selectedCategory, isOffline];
 }
 
 final class ProductsError extends ProductsState {

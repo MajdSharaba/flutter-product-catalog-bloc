@@ -7,9 +7,11 @@ import 'products_state.dart';
 
 class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
   final ProductRepository _repository;
+
   List<Product> _allProducts = [];
   String _selectedCategory = 'All';
   String _searchQuery = '';
+  bool _isOffline = false;
 
   ProductsBloc(this._repository) : super(const ProductsInitial()) {
     on<LoadProductsEvent>(_onLoadProducts);
@@ -22,17 +24,32 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
       LoadProductsEvent event,
       Emitter<ProductsState> emit,
       ) async {
-    emit(const ProductsLoading());
-    final result = await _repository.getProducts();
-    _handleResult(result, emit);
+    // Show loading spinner only if local cache is completely empty
+    if (!_repository.hasCachedProducts) {
+      emit(const ProductsLoading());
+    }
+
+    // Trigger background network sync without blocking the local stream
+    _syncWithRemote(emit);
+
+    // Subscribe to Hive stream as Single Source of Truth
+    await emit.forEach<List<Product>>(
+      _repository.watchProducts(),
+      onData: (products) {
+        if (products.isEmpty) {
+          return state;
+        }
+        _allProducts = products;
+        return _buildLoadedState();
+      },
+    );
   }
 
   Future<void> _onRefreshProducts(
       RefreshProductsEvent event,
       Emitter<ProductsState> emit,
       ) async {
-    final result = await _repository.getProducts(forceRefresh: true);
-    _handleResult(result, emit);
+    await _syncWithRemote(emit);
   }
 
   void _onSearchProducts(
@@ -40,7 +57,9 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
       Emitter<ProductsState> emit,
       ) {
     _searchQuery = event.query.trim();
-    _emitFiltered(emit);
+    if (_allProducts.isNotEmpty) {
+      emit(_buildLoadedState());
+    }
   }
 
   void _onSelectCategory(
@@ -48,25 +67,35 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
       Emitter<ProductsState> emit,
       ) {
     _selectedCategory = event.category;
-    _emitFiltered(emit);
-  }
-
-  void _handleResult(
-      Result<List<Product>> result,
-      Emitter<ProductsState> emit,
-      ) {
-    switch (result) {
-      case Success(:final data):
-        _allProducts = data;
-        _selectedCategory = 'All';
-        _searchQuery = '';
-        _emitFiltered(emit);
-      case Failure(:final message):
-        emit(ProductsError(message));
+    if (_allProducts.isNotEmpty) {
+      emit(_buildLoadedState());
     }
   }
 
-  void _emitFiltered(Emitter<ProductsState> emit) {
+  /// Syncs remote API data into Hive and updates offline status if network fails.
+  Future<void> _syncWithRemote(Emitter<ProductsState> emit) async {
+    final result = await _repository.syncProducts();
+    if (emit.isDone) return;
+
+    switch (result) {
+      case Success():
+        if (_isOffline) {
+          _isOffline = false;
+          if (_allProducts.isNotEmpty) {
+            emit(_buildLoadedState());
+          }
+        }
+      case Failure(:final message):
+        _isOffline = true;
+        if (_allProducts.isNotEmpty) {
+          emit(_buildLoadedState());
+        } else if (!_repository.hasCachedProducts) {
+          emit(ProductsError(message));
+        }
+    }
+  }
+
+  ProductsLoaded _buildLoadedState() {
     final categories = ['All', ..._allProducts.map((p) => p.category).toSet()];
 
     final filtered = _allProducts.where((product) {
@@ -78,10 +107,11 @@ class ProductsBloc extends Bloc<ProductsEvent, ProductsState> {
       return matchesCategory && matchesQuery;
     }).toList();
 
-    emit(ProductsLoaded(
+    return ProductsLoaded(
       products: filtered,
       categories: categories,
       selectedCategory: _selectedCategory,
-    ));
+      isOffline: _isOffline,
+    );
   }
 }
