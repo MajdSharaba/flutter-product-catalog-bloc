@@ -1,9 +1,14 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shop_pulse/features/cart/data/cart_local_service.dart';
 import 'package:shop_pulse/features/cart/ui/cubit/cart_cubit.dart';
 import 'package:shop_pulse/features/products/domain/models/product.dart';
 
+class MockCartLocalService extends Mock implements CartLocalService {}
+
 void main() {
+  late MockCartLocalService mockLocalService;
   late CartCubit cartCubit;
 
   const sampleProduct1 = Product(
@@ -31,7 +36,12 @@ void main() {
   );
 
   setUp(() {
-    cartCubit = CartCubit();
+    mockLocalService = MockCartLocalService();
+    when(() => mockLocalService.getCartItems()).thenReturn([]);
+    when(() => mockLocalService.saveCartItems(any())).thenAnswer((_) async {});
+    when(() => mockLocalService.clearCart()).thenAnswer((_) async {});
+
+    cartCubit = CartCubit(mockLocalService);
   });
 
   tearDown(() async {
@@ -39,30 +49,44 @@ void main() {
   });
 
   group('CartCubit', () {
-    test('initial state is an empty list with 0.0 totalPrice', () {
+    test('initial state loads persisted items from local service', () {
       expect(cartCubit.state, isEmpty);
       expect(cartCubit.totalPrice, 0.0);
+      verify(() => mockLocalService.getCartItems()).called(1);
+    });
+
+    test('loads pre-existing cart items from local service on initialization', () {
+      when(() => mockLocalService.getCartItems())
+          .thenReturn([sampleProduct1, sampleProduct2]);
+
+      final preloadedCubit = CartCubit(mockLocalService);
+
+      expect(preloadedCubit.state, [sampleProduct1, sampleProduct2]);
+      expect(preloadedCubit.totalPrice, 130.0);
+
+      preloadedCubit.close();
     });
 
     blocTest<CartCubit, List<Product>>(
-      'emits list containing added product when addToCart is called',
+      'emits list containing added product and saves to local service when addToCart is called',
       build: () => cartCubit,
-      act: (cubit) => cubit.addToCart(sampleProduct1),
+      act: (cubit) async => cubit.addToCart(sampleProduct1),
       expect: () => [
         [sampleProduct1],
       ],
       verify: (cubit) {
         expect(cubit.totalPrice, 80.0);
+        verify(() => mockLocalService.saveCartItems([sampleProduct1])).called(1);
       },
     );
 
     blocTest<CartCubit, List<Product>>(
-      'calculates totalPrice accurately for multiple products and removes items',
+      'calculates totalPrice accurately for multiple products, removes items, and persists updates',
       build: () => cartCubit,
-      act: (cubit) {
-        cubit.addToCart(sampleProduct1);
-        cubit.addToCart(sampleProduct2);
-        cubit.removeFromCart(sampleProduct1);
+      act: (cubit) async {
+        await cubit.addToCart(sampleProduct1);
+        await cubit.addToCart(sampleProduct2);
+        await cubit.removeFromCart(sampleProduct1);
       },
       expect: () => [
         [sampleProduct1],
@@ -71,19 +95,23 @@ void main() {
       ],
       verify: (cubit) {
         expect(cubit.totalPrice, 50.0);
+        verify(() => mockLocalService.saveCartItems([sampleProduct1])).called(1);
+        verify(() => mockLocalService.saveCartItems([sampleProduct1, sampleProduct2])).called(1);
+        verify(() => mockLocalService.saveCartItems([sampleProduct2])).called(1);
       },
     );
 
     blocTest<CartCubit, List<Product>>(
-      'emits empty list when clearCart is called',
+      'emits empty list and clears local storage when clearCart is called',
       build: () => cartCubit,
       seed: () => [sampleProduct1, sampleProduct2],
-      act: (cubit) => cubit.clearCart(),
+      act: (cubit) async => cubit.clearCart(),
       expect: () => [
         <Product>[],
       ],
       verify: (cubit) {
         expect(cubit.totalPrice, 0.0);
+        verify(() => mockLocalService.clearCart()).called(1);
       },
     );
   });

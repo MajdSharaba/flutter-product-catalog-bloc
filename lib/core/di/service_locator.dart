@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
+import '../../features/cart/data/cart_local_service.dart';
 import '../../features/cart/ui/cubit/cart_cubit.dart';
 import '../../features/products/data/repositories/product_repository.dart';
 import '../../features/products/data/services/product_api_service.dart';
@@ -30,6 +31,9 @@ void setupDependencies(HiveService hiveService) {
   sl.registerLazySingleton<ProductLocalService>(
         () => ProductLocalService(sl<HiveService>()),
   );
+  sl.registerLazySingleton<CartLocalService>(
+        () => CartLocalService(sl<HiveService>()),
+  );
 
   // 3. Repositories
   sl.registerLazySingleton<ProductRepository>(
@@ -45,6 +49,6 @@ void setupDependencies(HiveService hiveService) {
   );
 
   sl.registerLazySingleton<CartCubit>(
-        () => CartCubit(),
+        () => CartCubit(sl<CartLocalService>()),
   );
 }
