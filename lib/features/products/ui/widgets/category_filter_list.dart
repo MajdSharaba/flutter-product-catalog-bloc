@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/design_tokens.dart';
 import '../bloc/products_bloc.dart';
 import '../bloc/products_event.dart';
 
@@ -19,10 +20,11 @@ class CategoryFilterList extends StatelessWidget {
     return SizedBox(
       height: 44,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: DesignTokens.spaceLg),
         scrollDirection: Axis.horizontal,
         itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) =>
+            const SizedBox(width: DesignTokens.spaceSm),
         itemBuilder: (context, index) {
           final category = categories[index];
           final isSelected = category == selectedCategory;
@@ -42,11 +44,9 @@ class CategoryFilterList extends StatelessWidget {
             ),
             backgroundColor: AppTheme.surfaceColor,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: AppTheme.radiusSm,
               side: BorderSide(
-                color: isSelected
-                    ? AppTheme.primaryColor
-                    : const Color(0xFFE5E7EB),
+                color: isSelected ? AppTheme.primaryColor : AppTheme.borderColor,
               ),
             ),
             showCheckmark: false,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/app_network_image.dart';
 import '../../../cart/ui/cubit/cart_cubit.dart';
 import '../../domain/models/product.dart';
 
@@ -22,7 +24,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
-    final images = product.images.isNotEmpty ? product.images : [product.thumbnail];
+    final images =
+        product.images.isNotEmpty ? product.images : [product.thumbnail];
 
     return Scaffold(
       backgroundColor: AppTheme.surfaceColor,
@@ -33,40 +36,44 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Main Product Image
-            Container(
-              height: 300,
-              width: double.infinity,
-              color: const Color(0xFFF3F4F6),
-              child: Image.network(
-                images[_selectedImageIndex],
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(
-                  Icons.image_not_supported_outlined,
-                  size: 48,
-                  color: AppTheme.textSecondary,
+            Hero(
+              tag: 'product-image-${product.id}',
+              child: SizedBox(
+                height: 300,
+                width: double.infinity,
+                child: AnimatedSwitcher(
+                  duration: DesignTokens.animFast,
+                  child: AppNetworkImage(
+                    key: ValueKey(images[_selectedImageIndex]),
+                    imageUrl: images[_selectedImageIndex],
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
             ),
-
-            // 2. Image Thumbnails (if product has multiple images)
             if (images.length > 1)
               SizedBox(
                 height: 76,
                 child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: DesignTokens.spaceLg,
+                    vertical: DesignTokens.spaceMd,
+                  ),
                   scrollDirection: Axis.horizontal,
                   itemCount: images.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(width: DesignTokens.spaceSm),
                   itemBuilder: (context, index) {
                     final isSelected = index == _selectedImageIndex;
                     return GestureDetector(
                       onTap: () => setState(() => _selectedImageIndex = index),
-                      child: Container(
+                      child: AnimatedContainer(
+                        duration: DesignTokens.animFast,
+                        curve: DesignTokens.animCurve,
                         width: 52,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF3F4F6),
-                          borderRadius: BorderRadius.circular(10),
+                          color: AppTheme.imageBackgroundColor,
+                          borderRadius: AppTheme.radiusSm,
                           border: Border.all(
                             color: isSelected
                                 ? AppTheme.primaryColor
@@ -75,20 +82,20 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                           ),
                         ),
                         clipBehavior: Clip.antiAlias,
-                        child: Image.network(images[index], fit: BoxFit.cover),
+                        child: AppNetworkImage(
+                          imageUrl: images[index],
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     );
                   },
                 ),
               ),
-
-            // 3. Product Info Section
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(DesignTokens.spaceXl),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Category + Rating Row
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -103,22 +110,25 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                       ),
                       Row(
                         children: [
-                          const Icon(Icons.star_rounded, color: Colors.amber, size: 20),
-                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.star_rounded,
+                            color: Colors.amber,
+                            size: 20,
+                          ),
+                          const SizedBox(width: DesignTokens.spaceXs),
                           Text(
                             product.rating.toStringAsFixed(1),
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 14,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                         ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-
-                  // Product Title
+                  const SizedBox(height: DesignTokens.spaceSm),
                   Text(
                     product.title,
                     style: const TextStyle(
@@ -128,16 +138,17 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                       height: 1.25,
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  // Stock Status Chip
+                  const SizedBox(height: DesignTokens.spaceMd),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: DesignTokens.spaceSm,
+                      vertical: DesignTokens.spaceXs,
+                    ),
                     decoration: BoxDecoration(
                       color: product.stock > 0
-                          ? const Color(0xFFDCFCE7)
-                          : const Color(0xFFFEE2E2),
-                      borderRadius: BorderRadius.circular(8),
+                          ? AppTheme.stockSuccessBackground
+                          : AppTheme.stockDangerBackground,
+                      borderRadius: AppTheme.radiusSm,
                     ),
                     child: Text(
                       product.stock > 0
@@ -145,16 +156,15 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                           : 'Out of Stock',
                       style: TextStyle(
                         color: product.stock > 0
-                            ? const Color(0xFF166534)
-                            : const Color(0xFF991B1B),
+                            ? AppTheme.stockSuccessText
+                            : AppTheme.stockDangerText,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
-
-                  // Description Header + Body
+                  const SizedBox(height: DesignTokens.spaceXl),
                   const Text(
                     'Description',
                     style: TextStyle(
@@ -163,7 +173,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                       color: AppTheme.primaryColor,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: DesignTokens.spaceSm),
                   Text(
                     product.description,
                     style: const TextStyle(
@@ -178,13 +188,16 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
           ],
         ),
       ),
-
-      // 4. Fixed Bottom Checkout Bar
       bottomNavigationBar: Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        padding: const EdgeInsets.fromLTRB(
+          DesignTokens.spaceXl,
+          DesignTokens.spaceMd,
+          DesignTokens.spaceXl,
+          DesignTokens.spaceXxl,
+        ),
         decoration: const BoxDecoration(
           color: AppTheme.surfaceColor,
-          border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+          border: Border(top: BorderSide(color: AppTheme.borderColor)),
         ),
         child: Row(
           children: [
@@ -194,7 +207,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
               children: [
                 const Text(
                   'Total Price',
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                  style: TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 12,
+                  ),
                 ),
                 Text(
                   '\$${product.discountedPrice.toStringAsFixed(2)}',
@@ -202,37 +218,56 @@ class _ProductDetailsPageState extends State<ProductDetailsPage> {
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.primaryColor,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
             ),
-            const SizedBox(width: 20),
+            const SizedBox(width: DesignTokens.spaceXl),
             Expanded(
-              child: FilledButton.icon(
-                onPressed: product.stock > 0
-                    ? () {
-                  context.read<CartCubit>().addToCart(product);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('${product.title} added to cart'),
-                      duration: const Duration(seconds: 1),
-                      behavior: SnackBarBehavior.floating,
+              child: BlocSelector<CartCubit, List<Product>, int>(
+                selector: (cartItems) =>
+                    cartItems.where((item) => item.id == product.id).length,
+                builder: (context, quantityInCart) {
+                  final buttonLabel = quantityInCart > 0
+                      ? 'Add Another ($quantityInCart in cart)'
+                      : 'Add to Cart';
+
+                  return FilledButton.icon(
+                    onPressed: product.stock > 0
+                        ? () {
+                            context.read<CartCubit>().addToCart(product);
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content:
+                                      Text('${product.title} added to cart'),
+                                  duration: const Duration(seconds: 1),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                          }
+                        : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.primaryColor,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: DesignTokens.spaceLg,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppTheme.radiusMd,
+                      ),
+                    ),
+                    icon: const Icon(Icons.shopping_bag_outlined, size: 20),
+                    label: Text(
+                      buttonLabel,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   );
-                }
-                    : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.primaryColor,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: const Icon(Icons.shopping_bag_outlined, size: 20),
-                label: const Text(
-                  'Add to Cart',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                ),
+                },
               ),
             ),
           ],

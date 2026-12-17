@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/design_tokens.dart';
 import '../../../products/domain/models/product.dart';
 import '../cubit/cart_cubit.dart';
+import 'cart_item_tile.dart';
+import 'empty_cart_view.dart';
+import 'free_shipping_bar.dart';
 
 class CartBottomSheet extends StatelessWidget {
   const CartBottomSheet({super.key});
@@ -12,8 +16,8 @@ class CartBottomSheet extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.surfaceColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: AppTheme.sheetTopRadius,
       ),
       builder: (_) => const CartBottomSheet(),
     );
@@ -23,10 +27,17 @@ class CartBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<CartCubit, List<Product>>(
       builder: (context, cartItems) {
-        final totalPrice = context.read<CartCubit>().totalPrice;
+        final cartCubit = context.read<CartCubit>();
+        final totalPrice = cartCubit.totalPrice;
+        final groupedItems = cartCubit.groupedItems;
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          padding: EdgeInsets.fromLTRB(
+            DesignTokens.spaceXl,
+            DesignTokens.spaceLg,
+            DesignTokens.spaceXl,
+            DesignTokens.spaceXxl,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -34,14 +45,14 @@ class CartBottomSheet extends StatelessWidget {
               Center(
                 child: Container(
                   width: 40,
-                  height: 4,
+                  height: DesignTokens.spaceXs,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD1D5DB),
-                    borderRadius: BorderRadius.circular(2),
+                    color: AppTheme.dividerColor,
+                    borderRadius: AppTheme.radiusSm,
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: DesignTokens.spaceLg),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -51,40 +62,35 @@ class CartBottomSheet extends StatelessWidget {
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.primaryColor,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                   if (cartItems.isNotEmpty)
                     TextButton(
-                      onPressed: () => context.read<CartCubit>().clearCart(),
+                      onPressed: () => cartCubit.clearCart(),
                       child: const Text('Clear All'),
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: DesignTokens.spaceMd),
               if (cartItems.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 32),
-                  child: Center(
-                    child: Text(
-                      'Your cart is empty',
-                      style: TextStyle(color: AppTheme.textSecondary),
-                    ),
-                  ),
-                )
+                const EmptyCartView()
               else ...[
+                const FreeShippingBar(),
+                const SizedBox(height: DesignTokens.spaceMd),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 300),
                   child: ListView.separated(
                     shrinkWrap: true,
-                    itemCount: cartItems.length,
-                    separatorBuilder: (_, _) => const Divider(height: 16),
+                    itemCount: groupedItems.length,
+                    separatorBuilder: (_, _) =>
+                        const Divider(height: DesignTokens.spaceLg),
                     itemBuilder: (context, index) {
-                      final item = cartItems[index];
-                      return _CartItemTile(item: item);
+                      return CartItemTile(item: groupedItems[index]);
                     },
                   ),
                 ),
-                const Divider(height: 24),
+                const Divider(height: DesignTokens.spaceXxl),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -102,29 +108,34 @@ class CartBottomSheet extends StatelessWidget {
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: AppTheme.primaryColor,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: DesignTokens.spaceLg),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
                     onPressed: () {
-                      context.read<CartCubit>().clearCart();
+                      cartCubit.clearCart();
                       Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Order placed successfully!'),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text('Order placed successfully!'),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
                     },
                     style: FilledButton.styleFrom(
                       backgroundColor: AppTheme.primaryColor,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: DesignTokens.spaceLg,
+                      ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: AppTheme.radiusMd,
                       ),
                     ),
                     child: const Text(
@@ -141,60 +152,6 @@ class CartBottomSheet extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _CartItemTile extends StatelessWidget {
-  final Product item;
-
-  const _CartItemTile({required this.item});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Image.network(
-            item.thumbnail,
-            width: 48,
-            height: 48,
-            fit: BoxFit.cover,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                item.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-              Text(
-                '\$${item.discountedPrice.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-        ),
-        IconButton(
-          icon: const Icon(
-            Icons.delete_outline,
-            color: Colors.redAccent,
-          ),
-          onPressed: () => context.read<CartCubit>().removeFromCart(item),
-        ),
-      ],
     );
   }
 }

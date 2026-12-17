@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/design_tokens.dart';
+import '../../../../core/widgets/app_network_image.dart';
 import '../../domain/models/product.dart';
 
-class ProductCard extends StatelessWidget {
+class ProductCard extends StatefulWidget {
   final Product product;
   final VoidCallback onTap;
   final VoidCallback onAddToCart;
@@ -15,47 +17,61 @@ class ProductCard extends StatelessWidget {
   });
 
   @override
+  State<ProductCard> createState() => _ProductCardState();
+}
+
+class _ProductCardState extends State<ProductCard> {
+  bool _isPressed = false;
+
+  void _handleAddTap() {
+    setState(() => _isPressed = true);
+    widget.onAddToCart();
+    Future.delayed(DesignTokens.animFast, () {
+      if (mounted) {
+        setState(() => _isPressed = false);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final product = widget.product;
+
     return GestureDetector(
-      onTap: onTap,
+      onTap: widget.onTap,
       child: Container(
         decoration: BoxDecoration(
           color: AppTheme.surfaceColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
+          borderRadius: AppTheme.radiusLg,
+          border: Border.all(color: AppTheme.borderColor),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Product Image + Discount Badge
             Expanded(
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Container(
-                    color: const Color(0xFFF3F4F6),
-                    child: Image.network(
-                      product.thumbnail,
+                  Hero(
+                    tag: 'product-image-${product.id}',
+                    child: AppNetworkImage(
+                      imageUrl: product.thumbnail,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.image_not_supported_outlined,
-                        color: AppTheme.textSecondary,
-                      ),
                     ),
                   ),
                   if (product.discountPercentage > 0)
                     Positioned(
-                      top: 8,
-                      left: 8,
+                      top: DesignTokens.spaceSm,
+                      left: DesignTokens.spaceSm,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
+                          horizontal: DesignTokens.spaceSm,
+                          vertical: DesignTokens.spaceXs,
                         ),
                         decoration: BoxDecoration(
                           color: AppTheme.primaryColor,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: AppTheme.radiusSm,
                         ),
                         child: Text(
                           '-${product.discountPercentage.round()}%',
@@ -63,6 +79,7 @@ class ProductCard extends StatelessWidget {
                             color: Colors.white,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
+                            fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
                       ),
@@ -70,10 +87,8 @@ class ProductCard extends StatelessWidget {
                 ],
               ),
             ),
-
-            // 2. Product Info + Price + Quick Add Button
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(DesignTokens.spaceMd),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -88,7 +103,7 @@ class ProductCard extends StatelessWidget {
                       letterSpacing: 0.5,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: DesignTokens.spaceXs),
                   Text(
                     product.title,
                     maxLines: 2,
@@ -100,7 +115,7 @@ class ProductCard extends StatelessWidget {
                       height: 1.2,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: DesignTokens.spaceSm),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -113,6 +128,7 @@ class ProductCard extends StatelessWidget {
                               color: AppTheme.primaryColor,
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                           if (product.discountPercentage > 0)
@@ -122,23 +138,29 @@ class ProductCard extends StatelessWidget {
                                 color: AppTheme.textSecondary,
                                 fontSize: 11,
                                 decoration: TextDecoration.lineThrough,
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                         ],
                       ),
-                      InkWell(
-                        onTap: onAddToCart,
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryColor,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.add,
-                            color: Colors.white,
-                            size: 18,
+                      AnimatedScale(
+                        scale: _isPressed ? 0.88 : 1.0,
+                        duration: DesignTokens.animFast,
+                        curve: DesignTokens.animCurve,
+                        child: InkWell(
+                          onTap: _handleAddTap,
+                          borderRadius: AppTheme.radiusSm,
+                          child: Container(
+                            padding: const EdgeInsets.all(DesignTokens.spaceSm),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryColor,
+                              borderRadius: AppTheme.radiusSm,
+                            ),
+                            child: const Icon(
+                              Icons.add,
+                              color: Colors.white,
+                              size: 18,
+                            ),
                           ),
                         ),
                       ),
